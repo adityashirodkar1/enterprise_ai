@@ -1,0 +1,21 @@
+# Environments
+.env
+.venv
+env/
+venv/
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# pyenv
+.python-version
+
+
+sec_edgar_raw_dataset
+NexusWorks_Word_Documents
+NexusWorks_Structured_Dataset.xlsx
+
+# ignore jupyter files
+wikidata.ipynb
