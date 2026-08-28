@@ -1,0 +1,40 @@
+sequenceDiagram
+    participant U as User
+    participant S as Supervisor
+    participant W as Workers (Market, Fin, R&D, Internal)
+    participant GS as Graph State (Memory)
+    participant C as Critique & Synthesis
+    
+    U->>S: "Evaluate AI coding assistant launch"
+    S->>S: Decompose into 8 research tasks
+    S->>W: Fan-out tasks by domain
+    
+    par Market Intelligence
+        W->>W: Fetch GitHub traction, News, Wikidata
+        W->>GS: Write Competitor & Product entities
+    and Financial Analysis
+        W->>GS: Read Competitor entities
+        W->>W: Fetch SEC filings for competitors
+        W->>GS: Write Financial metrics
+    and R&D Research
+        W->>W: Search OpenAlex for AI coding trends
+        W->>GS: Write publication trends
+    and Internal Strategy
+        W->>W: Query RAG for NexusWorks capabilities
+        W->>GS: Write internal constraints & risks
+    end
+    
+    GS->>C: Read aggregated evidence & triples
+    C->>C: Draft initial report
+    C->>C: Cross-check claims (Critique)
+    
+    alt Conflicting Evidence
+        C->>S: "Draft claims X, but RAG says Y. Re-verify."
+        S->>W: Re-run specific queries
+        W->>GS: Update evidence
+        GS->>C: Re-draft
+    end
+    
+    C->>U: Surface final report (HITL Checkpoint)
+    U->>C: Approve
+    C->>U: Final Decision Report (JSON/PDF)

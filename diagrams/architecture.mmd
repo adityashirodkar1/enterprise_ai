@@ -1,0 +1,32 @@
+graph TD
+    User((User)) -->|Query| Supervisor[Supervisor Agent]
+    
+    subgraph Parallel Workers [Level 2: Domain Specialists]
+        MA[Market Intelligence Agent]
+        FA[Financial Analyst Agent]
+        RDA[R&D Analyst Agent]
+        IA[Internal Strategy Agent]
+    end
+    
+    Supervisor -->|Tasks 1, 2, 4| MA
+    Supervisor -->|Task 3| FA
+    Supervisor -->|Task 5| RDA
+    Supervisor -->|Tasks 6, 7, 8| IA
+    
+    MA <--> Tools1[(News, GitHub, Wikidata, Scraper)]
+    FA <--> Tools2[(SEC API)]
+    RDA <--> Tools3[(OpenAlex)]
+    IA <--> Tools4[(NexusWorks RAG)]
+    
+    MA --> GraphState[(LangGraph State <br> + GraphRAG Triples)]
+    FA --> GraphState
+    RDA --> GraphState
+    IA --> GraphState
+    
+    GraphState --> Synthesizer[Synthesis Agent]
+    Synthesizer --> Critique[Critique Agent]
+    Critique -->|Conflict Found| Supervisor
+    Critique -->|Verified| HITL{Human Approval}
+    
+    HITL -->|Approve| Final[Structured Decision Report]
+    HITL -->|Reject/Feedback| Supervisor
