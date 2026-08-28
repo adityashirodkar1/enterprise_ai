@@ -18,10 +18,4 @@ NexusWorks_Word_Documents
 NexusWorks_Structured_Dataset.xlsx
 
 # ignore jupyter files
-wikidata.ipynb
-news_market_events.ipynb
-web_scrapper.ipynb
-openalex_research_papers.ipynb
-github_tech_traction.ipynb
-sec_edgar_tool.ipynb
-data_preprocessing.ipynb
+jupyter_notebooks/
