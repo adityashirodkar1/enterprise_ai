@@ -4,10 +4,14 @@
 env/
 venv/
 
-# Byte-compiled / optimized / DLL files
+# Python packaging artifacts
+*.egg-info/
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyc
+build/
+dist/
 
 # pyenv
 .python-version
