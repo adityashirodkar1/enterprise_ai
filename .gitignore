@@ -13,9 +13,7 @@ __pycache__/
 .python-version
 
 # datasets
-sec_edgar_raw_dataset
-NexusWorks_Word_Documents
-NexusWorks_Structured_Dataset.xlsx
+data/raw/
 
 # ignore jupyter files
-jupyter_notebooks/
+notebooks/
