@@ -18,6 +18,7 @@ dist/
 
 # datasets
 data/raw/
+*.jsonl
 
 # ignore jupyter files
 notebooks/
