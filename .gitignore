@@ -18,6 +18,7 @@ dist/
 
 # datasets
 data/raw/
+data/processed/
 *.jsonl
 
 # ignore jupyter files
