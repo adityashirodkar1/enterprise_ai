@@ -11,3 +11,4 @@ EVALUATIONS_PATH = ROOT_DIR / "src" / "decisiongraph" / "evaluations"
 # Models
 RAG_TEST_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+CROSS_ENCODER_MODEL = "BAAI/bge-reranker-base"
