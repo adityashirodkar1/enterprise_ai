@@ -1,9 +1,12 @@
+from ast import List
 import requests
 import urllib.parse
 from googlenewsdecoder import gnewsdecoder
 import time
 import xml.etree.ElementTree as ET
 from typing import Dict, Any
+from decisiongraph.config import DEFAULT_USER_AGENT
+from decisiongraph.integrations.web_scrapper_client import scrape
 
 def search_market_events_and_news(keyword: str, max_records: int = 6, timespan: str = "3m", hl: str = "en-US", gl: str = "US", ceid: str = "US:en") -> Dict[str, Any]:
     """
@@ -27,7 +30,7 @@ def search_market_events_and_news(keyword: str, max_records: int = 6, timespan: 
     rss_url = f"https://news.google.com/rss/search?q={encoded_query}&hl={hl}&gl={gl}&ceid={ceid}"
     
     headers = {
-        "User-Agent": "DecisionGraphAI/1.0 (https://nexusworks.ai; intel@nexusworks.ai)"
+        "User-Agent": DEFAULT_USER_AGENT
     }
 
     try:
@@ -79,3 +82,12 @@ def resolve_google_news_url(google_url: str, retries: int = 2, delay: float = 1.
             pass
         time.sleep(delay)
     return None
+    
+
+def web_scrapper(urls: List[str]):
+    scrapped_result = []
+    for url in urls:
+        scrapped_result.append(scrape(url))
+    
+    return scrapped_result
+

@@ -1,9 +1,9 @@
 import requests
 from typing import Dict, Any
+from decisiongraph.config import DEFAULT_USER_AGENT, WIKIDATA_SPARQL_URL
 
-WIKIDATA_SPARQL_URL = "https://query.wikidata.org/sparql"
 DEFAULT_HEADERS = {
-    "User-Agent": "DecisionGraphAI/1.0 (mailforcoding86@gmail.com)",
+    "User-Agent": DEFAULT_USER_AGENT,
     "Accept": "application/sparql-results+json"
 }
 

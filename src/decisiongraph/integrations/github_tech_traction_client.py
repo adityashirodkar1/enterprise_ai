@@ -1,7 +1,6 @@
 import requests
 from typing import Dict, Any, List
-
-GITHUB_SEARCH_REPOS_URL = "https://api.github.com/search/repositories"
+from decisiongraph.config import GITHUB_SEARCH_REPOS_URL
 
 def query_tech_developer_traction(tech_keyword: str) -> Dict[str, Any]:
     """

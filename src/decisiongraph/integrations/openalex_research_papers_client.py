@@ -1,7 +1,6 @@
 import requests
 from typing import Dict, Any
-
-OPENALEX_API_BASE = "https://api.openalex.org/works"
+from decisiongraph.config import OPENALEX_API_BASE, USER_EMAIL
 
 def search_academic_research_trends(topic_query: str, publication_year_gte: int = 2024, limit: int = 5) -> Dict[str, Any]:
     """
@@ -20,7 +19,7 @@ def search_academic_research_trends(topic_query: str, publication_year_gte: int 
         "filter": f"from_publication_date:{publication_year_gte}-01-01,type:article|preprint",
         "sort": "cited_by_count:desc",
         "per_page": limit,
-        "mailto": "research@nexusworks.ai"
+        "mailto": USER_EMAIL
     }
 
     try:

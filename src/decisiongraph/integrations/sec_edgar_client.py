@@ -1,9 +1,9 @@
 import json
 import requests
 from typing import Dict, Any, List, Optional
+from decisiongraph.config import DEFAULT_USER_AGENT
 
 # SEC EDGAR requires a User-Agent in the format: Sample Company Name AdminContact@<sample company domain>.com
-DEFAULT_USER_AGENT = "DecisionGraphAI/1.0 (mailforcoding86@gmail.com)"
 
 def get_sec_company_cik(ticker_or_name: str, user_agent: str = DEFAULT_USER_AGENT) -> Dict[str, Any]:
     """

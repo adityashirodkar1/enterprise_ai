@@ -2,7 +2,6 @@ import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
  
- 
 def scrape(url: str, timeout: int = 10) -> dict:
     """
     Fetch a URL and extract useful information from the page.
