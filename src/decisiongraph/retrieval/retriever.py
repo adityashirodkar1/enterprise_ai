@@ -1,7 +1,7 @@
 from pathlib import Path
 import os
 from decisiongraph.agents.llm_output_schema import LLMInternalResponse
-from decisiongraph.config import CROSS_ENCODER_MODEL, EMBEDDING_MODEL, OPENROUTER_BASE_API, PROCESSED_DIR, RAG_TEST_MODEL
+from decisiongraph.config import CROSS_ENCODER_MODEL, EMBEDDING_MODEL, OPENROUTER_BASE_API, PROCESSED_DIR, RAG_MODEL, RAG_TEST_MODEL
 from langchain_openai import ChatOpenAI
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -38,7 +38,7 @@ retriever = vectorstore.as_retriever()
 # )
 
 try:
-    llm = ChatOpenAI(temperature=0, model_name=RAG_TEST_MODEL, api_key=openrouter_api_key, base_url=OPENROUTER_BASE_API)
+    llm = ChatOpenAI(temperature=0, model_name=RAG_MODEL, api_key=openrouter_api_key, base_url=OPENROUTER_BASE_API)
 except Exception as e:
     print(f"Error initializing LLM: {e}")
     
