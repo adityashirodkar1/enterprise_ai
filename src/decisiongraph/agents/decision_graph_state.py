@@ -1,5 +1,5 @@
-from typing import List, Optional, TypedDict
-
+from typing import Annotated, List, Optional, TypedDict
+import operator
 from decisiongraph.agents.llm_output_schema import LLMInternalResponse, LLMResponse
 
 class SubQuestion(TypedDict):
@@ -25,3 +25,6 @@ class DecisionGraphState(TypedDict, total=False):
     revision_count: int
     final_report: Optional[str]
     human_decision: Optional[str]
+
+    investigation_log: Annotated[List[SubQuestion], operator.add]   # append-only across loops
+    critique_history: Annotated[List[str], operator.add] 
