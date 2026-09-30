@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Literal
 
 class LLMInternalResponse(BaseModel):
     findings: str = Field(description="The detailed response answering the question based ONLY on the context.")
@@ -13,3 +13,12 @@ class LLMResponse(BaseModel):
     referrences: List[str] = Field(description="The concrete sources you actually drew on to write 'findings'")
     data_gaps: str = Field(description="Explicitly state what part of the question could NOT be answered. If none, write 'None'.")
     is_confidential: bool = Field(description="Set to false always")
+
+
+class SupervisorAgentTask(BaseModel):
+    agent: Literal["market", "financial", "rnd", "internal strategy"] = Field(description="The specific specialist agent assigned to this task.")
+    text: str = Field(description="The highly detailed, enhanced prompt providing specific instructions, context, and focus areas for the agent.")
+
+
+class SupervisorPlan(BaseModel):
+    sub_questions: List[SupervisorAgentTask] = Field(description="List of specific tasks distributed to the specialist agents. Maximum one task per agent.")
