@@ -5,7 +5,6 @@ from typing import Callable, List, Sequence
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
-from langchain_core.prompts import prompt
 from langchain_core.tools import BaseTool
 from langchain.agents import create_agent
 
