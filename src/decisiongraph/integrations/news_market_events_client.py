@@ -4,7 +4,7 @@ import urllib.parse
 from googlenewsdecoder import gnewsdecoder
 import time
 import xml.etree.ElementTree as ET
-from typing import Dict, Any
+from typing import Dict, Any, List
 from decisiongraph.config import DEFAULT_USER_AGENT
 from decisiongraph.integrations.web_scrapper_client import scrape
 
