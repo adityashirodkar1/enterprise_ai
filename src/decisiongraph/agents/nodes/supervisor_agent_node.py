@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import List
 from langchain_core.prompts import ChatPromptTemplate
@@ -8,6 +9,8 @@ from decisiongraph.config import OPENROUTER_BASE_API, SUPERVISOR_AGENT_MODEL
 from dotenv import load_dotenv
 from decisiongraph.prompts.system.supervisor_system_prompt import SUPERVISOR_SYSTEM_PROMPT
 
+logger = logging.getLogger(__name__)
+
 load_dotenv(override=True)
 openrouter_api_key = os.getenv("OPENROUTER_API_KEY")
 
@@ -16,6 +19,12 @@ def supervisor_agent_node(state: DecisionGraphState):
     critique_notes = state.get("critique_notes", [])
     revision_count = state.get("revision_count", 0)
     is_revision = bool(critique_notes) and revision_count > 0
+    logger.info(
+        "[Supervisor] starting (%s, revision_count=%d, query=%r)",
+        "revision" if is_revision else "initial pass",
+        revision_count,
+        query,
+    )
 
     llm = ChatOpenAI(model=SUPERVISOR_AGENT_MODEL, temperature=0, api_key=openrouter_api_key, base_url=OPENROUTER_BASE_API)
     structured_llm = llm.with_structured_output(SupervisorPlan)
@@ -47,9 +56,16 @@ def supervisor_agent_node(state: DecisionGraphState):
     })
 
     sub_questions: List[SubQuestion] = [{"agent": task.agent, "text": task.text} for task in response.sub_questions]
+    assigned_agents = sorted({sq["agent"] for sq in sub_questions})
+    logger.info(
+        "[Supervisor] created %d task(s) for agents %s (revision_count=%d)",
+        len(sub_questions),
+        assigned_agents,
+        revision_count,
+    )
+    for sq in sub_questions:
+        logger.info("[Supervisor] task -> %s: %s", sq["agent"], sq["text"])
 
-    print(f"Supervisor created {len(sub_questions)} tasks. (Revision: {revision_count})")
-    
     return {
         "sub_questions": sub_questions,
         "revision_count": revision_count + 1 if is_revision else revision_count,

@@ -1,9 +1,12 @@
+import logging
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from langchain_core.output_parsers import StrOutputParser
 from decisiongraph.agents.decision_graph_state import DecisionGraphState
 from decisiongraph.config import SYNTHESISOR_AGENT_MODEL
 from decisiongraph.prompts.system.synthesizer_agent_system_prompt import SYNTHESIZER_SYSTEM_PROMPT
+
+logger = logging.getLogger(__name__)
 
 def synthesizer_agent_node(state: DecisionGraphState) -> DecisionGraphState:
     """
@@ -13,6 +16,7 @@ def synthesizer_agent_node(state: DecisionGraphState) -> DecisionGraphState:
     # 1. Extract the core query and revision state
     query = state.get("query", "No query provided.")
     revision_count = state.get("revision_count", 1)
+    logger.info("[Synthesizer] starting draft #%d for query=%r", revision_count, query)
 
     # We use .get() because in targeted critique loops, some agents might not have been called,
     # though LangGraph's default state management will persist their previous outputs.
@@ -72,8 +76,8 @@ def synthesizer_agent_node(state: DecisionGraphState) -> DecisionGraphState:
         "findings_context": findings_context
     })
     
-    print(f"Synthesizer completed Draft #{revision_count}.")
-    
+    logger.info("[Synthesizer] completed draft #%d (report length=%d)", revision_count, len(final_report or ""))
+
     # 8. Update the state with the final report
     return {
         "final_report": final_report

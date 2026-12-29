@@ -27,12 +27,13 @@ def internal_strategy_agent_node(state: DecisionGraphState) -> dict:
             "your domain applies."
         )
 
-    logger.info("[%s] %d sub-question(s) assigned", "Internal Strategy Agent", len(assigned))
+    logger.info("[Internal Strategy Agent] starting investigation")
+    logger.info("[Internal Strategy Agent] %d sub-question(s) assigned: %s", len(assigned), assigned)
 
     try:
         result: LLMInternalResponse = answer_question(task)
     except Exception as exc:
-        logger.exception("[%s] investigation failed", "Internal Strategy Agent")
+        logger.exception("[Internal Strategy Agent] investigation failed")
         return {
             "internal_strategy_findings": LLMInternalResponse(
                 findings=(
@@ -46,5 +47,11 @@ def internal_strategy_agent_node(state: DecisionGraphState) -> dict:
             )
         }
 
+    logger.info(
+        "[Internal Strategy Agent] completed — findings length=%d, %d cited document(s), data_gaps=%r",
+        len(result.findings),
+        len(result.cited_documents),
+        result.data_gaps,
+    )
     return {"internal_strategy_findings": result}
     

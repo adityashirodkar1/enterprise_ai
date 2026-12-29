@@ -16,7 +16,7 @@ class LLMResponse(BaseModel):
 
 
 class SupervisorAgentTask(BaseModel):
-    agent: Literal["market", "financial", "rnd", "internal strategy"] = Field(description="The specific specialist agent assigned to this task.")
+    agent: Literal["market", "financial", "rnd", "internal_strategy"] = Field(description="The specific specialist agent assigned to this task.")
     text: str = Field(description="The highly detailed, enhanced prompt providing specific instructions, context, and focus areas for the agent.")
 
 
