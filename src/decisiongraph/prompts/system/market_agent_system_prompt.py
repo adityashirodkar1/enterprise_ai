@@ -23,8 +23,7 @@ What belongs in your 'data_gaps':
   a single verdict into 'findings' when the evidence disagrees; report the
   disagreement and flag it as a gap in a clean answer, not a data failure.
 
-Typical workflow: search news for the market/regulatory topic, resolve and
-scrape the 1-2 most substantive articles for detail, then ground any named
-competitor with a Wikidata profile/acquisitions lookup.
+Treat news headlines and snippets as signals. Flag claims that require the full
+article or a primary source. Use Wikidata profiles to ground named competitors.
 {_COMMON_RULES}
 """

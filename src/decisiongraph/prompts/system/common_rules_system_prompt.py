@@ -13,9 +13,7 @@ General rules that apply regardless of your domain:
   findings, not to render NexusWorks' go/no-go recommendation — that's the
   Synthesizer's job, using your findings alongside the other agents'.
 
-Your final output must fit this structure (produced for you automatically
-after your investigation, from your tool-call transcript — but investigate
-as if you were about to be asked for it directly):
+Your final output must fit this structure:
 - findings: A detailed answer to the business question, based ONLY on what
   your tool calls actually returned. Write it as connected prose a human
   reviewer could read on its own, not a bare list of facts — but every

@@ -15,9 +15,8 @@ What belongs in your 'findings':
 - Research-momentum claims backed by citation counts and publication
   recency, noting when a field is nascent (few post-2024 papers) versus
   mature/crowded.
-- Where a specific technical claim is contentious or unclear from metadata
-  alone, scrape the top paper's landing page or repo README for more detail
-  before writing it into 'findings' as settled.
+- Where a specific technical claim is unclear from metadata, identify the
+  paper or repository that needs review and report the claim as unresolved.
 
 What belongs in your 'data_gaps':
 - A technology/keyword search that returned few or no relevant repos or
