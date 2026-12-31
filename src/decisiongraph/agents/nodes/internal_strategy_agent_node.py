@@ -10,7 +10,7 @@ def internal_strategy_agent_node(state: DecisionGraphState) -> dict:
     query = state.get("query")
     all_sub_questions: List[SubQuestion] = state.get("sub_questions")
 
-    assigned = [sq["text"] for sq in all_sub_questions if sq.get("agent", "").lower() == "internal strategy agent"]
+    assigned = [sq["text"] for sq in all_sub_questions if sq.get("agent", "").lower() == "internal strategy"]
 
     if assigned:
         task = (
