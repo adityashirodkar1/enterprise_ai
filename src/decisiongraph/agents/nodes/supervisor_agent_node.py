@@ -1,73 +1,50 @@
 import logging
-import os
-from typing import List
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_openai import ChatOpenAI
-from decisiongraph.agents.decision_graph_state import DecisionGraphState, SubQuestion
+
+from decisiongraph.agents.decision_graph_state import DecisionGraphState
 from decisiongraph.agents.llm_output_schema import SupervisorPlan
-from decisiongraph.config import OPENROUTER_BASE_API, SUPERVISOR_AGENT_MODEL
-from dotenv import load_dotenv
+from decisiongraph.config import MAX_REVISIONS, SUPERVISOR_AGENT_MODEL
+from decisiongraph.local_model import LocalModelError, structured
 from decisiongraph.prompts.system.supervisor_system_prompt import SUPERVISOR_SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
 
-load_dotenv(override=True)
-openrouter_api_key = os.getenv("OPENROUTER_API_KEY")
+DOMAINS = {
+    "market": "market demand, competitors, and go-to-market conditions",
+    "financial": "costs, pricing, revenues, investment, and material financial risks",
+    "rnd": "technical readiness, engineering dependencies, and implementation risks",
+    "internal_strategy": "internal evidence, organizational readiness, and strategic alignment",
+}
+
 
 def supervisor_agent_node(state: DecisionGraphState):
-    query = state.get("query")
-    critique_notes = state.get("critique_notes", [])
-    revision_count = state.get("revision_count", 0)
-    is_revision = bool(critique_notes) and revision_count > 0
-    logger.info(
-        "[Supervisor] starting (%s, revision_count=%d, query=%r)",
-        "revision" if is_revision else "initial pass",
-        revision_count,
-        query,
-    )
-
-    llm = ChatOpenAI(model=SUPERVISOR_AGENT_MODEL, temperature=0, api_key=openrouter_api_key, base_url=OPENROUTER_BASE_API)
-    structured_llm = llm.with_structured_output(SupervisorPlan)
-
-    if is_revision:
-        execution_context = (
-            f"This is Revision Loop #{revision_count}.\n"
-            f"The previous draft was rejected with the following critiques:\n"
-            f"{chr(10).join(['- ' + note for note in critique_notes])}\n\n"
-            f"Modify your agent prompts to explicitly target and resolve these gaps. "
-            f"Only assign tasks to the agents needed to fix the critiques."
+    feedback = state.get("review_feedback", "")
+    revision = state.get("human_decision") == "needs_revision"
+    count = state.get("revision_count", 0) + int(revision)
+    query = state["query"]
+    phase = f"Revision {count} of {MAX_REVISIONS}. Target this feedback: {feedback}" if revision else "Initial investigation. Include one task for each of the four specialists."
+    try:
+        plan = structured(
+            SUPERVISOR_AGENT_MODEL, SupervisorPlan, SUPERVISOR_SYSTEM_PROMPT,
+            f"Business question\n{query}\n\nExecution phase\n{phase}\n\n"
+            "For an initial question outside Technology / SaaS market intelligence, set in_scope to false "
+            "and return an empty sub_questions list. For a revision, preserve the scope of the original question.",
+            max_tokens=570,
         )
-    else:
-        execution_context = "This is the initial investigation pass. Break down the query comprehensively."
-
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", SUPERVISOR_SYSTEM_PROMPT),
-        ("user", (
-            "Executive Query: {query}\n\n"
-            "Execution Phase Context:\n{execution_context}\n\n"
-            "Generate the strategic investigation plan."
-        ))
-    ])
-
-    chain = prompt | structured_llm
-    response: SupervisorPlan = chain.invoke({
-        "query": query,
-        "execution_context": execution_context
-    })
-
-    sub_questions: List[SubQuestion] = [{"agent": task.agent, "text": task.text} for task in response.sub_questions]
-    assigned_agents = sorted({sq["agent"] for sq in sub_questions})
-    logger.info(
-        "[Supervisor] created %d task(s) for agents %s (revision_count=%d)",
-        len(sub_questions),
-        assigned_agents,
-        revision_count,
-    )
-    for sq in sub_questions:
-        logger.info("[Supervisor] task -> %s: %s", sq["agent"], sq["text"])
-
+        if not revision and not plan.in_scope:
+            return {"sub_questions": [], "final_report": "DecisionGraph handles Technology / SaaS market intelligence questions."}
+        assignments = {item.agent: item.text.strip() for item in plan.sub_questions if item.text.strip()}
+    except LocalModelError as exc:
+        logger.warning("Supervisor planning failed; using domain tasks: %s", exc)
+        assignments = {}
+    if not revision or not assignments:
+        for agent, domain in DOMAINS.items():
+            task = f"For the question '{query}', investigate {domain}."
+            if revision:
+                task += f" Address this review feedback where relevant: {feedback}"
+            assignments.setdefault(agent, task)
     return {
-        "sub_questions": sub_questions,
-        "revision_count": revision_count + 1 if is_revision else revision_count,
-        "critique_notes": [],
+        "sub_questions": [{"agent": agent, "text": task} for agent, task in assignments.items()],
+        "revision_count": count,
+        "human_decision": None,
+        "review_feedback": "",
     }
