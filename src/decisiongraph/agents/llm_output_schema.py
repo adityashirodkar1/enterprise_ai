@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 from typing import List, Literal
 
 class LLMInternalResponse(BaseModel):
@@ -10,9 +10,13 @@ class LLMInternalResponse(BaseModel):
 
 class LLMResponse(BaseModel):
     findings: str = Field(description="The detailed response answering the question based ONLY on the context.")
-    referrences: List[str] = Field(description="The concrete sources you actually drew on to write 'findings'")
+    references: List[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("references", "referrences"),
+        description="The concrete sources you actually drew on to write 'findings'",
+    )
     data_gaps: str = Field(description="Explicitly state what part of the question could NOT be answered. If none, write 'None'.")
-    is_confidential: bool = Field(description="Set to false always")
+    is_confidential: bool = Field(default=False, description="Set to false for public evidence.")
 
 
 class SupervisorAgentTask(BaseModel):
@@ -21,4 +25,5 @@ class SupervisorAgentTask(BaseModel):
 
 
 class SupervisorPlan(BaseModel):
+    in_scope: bool = Field(default=True, description="False only for questions outside Technology / SaaS market intelligence.")
     sub_questions: List[SupervisorAgentTask] = Field(description="List of specific tasks distributed to the specialist agents. Maximum one task per agent.")
