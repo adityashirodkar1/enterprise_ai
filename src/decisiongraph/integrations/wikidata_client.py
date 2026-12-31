@@ -47,6 +47,7 @@ def query_wikidata_entity_profile(company_name: str) -> Dict[str, Any]:
         return {
             "found": True,
             "company_name": first.get("companyLabel", {}).get("value"),
+            "source_url": first.get("company", {}).get("value"),
             "inception_date": first.get("inception", {}).get("value"),
             "headquarters": first.get("hqLabel", {}).get("value"),
             "ceo": first.get("ceoLabel", {}).get("value"),

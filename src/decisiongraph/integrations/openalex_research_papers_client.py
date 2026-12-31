@@ -37,7 +37,7 @@ def search_academic_research_trends(topic_query: str, publication_year_gte: int 
                 "title": item.get("title"),
                 "publication_year": item.get("publication_year"),
                 "cited_by_count": item.get("cited_by_count"),
-                "primary_landing_page": item.get("primary_location", {}).get("landing_page_url"),
+                "primary_landing_page": (item.get("primary_location") or {}).get("landing_page_url") or item.get("id"),
                 "authors": authors,
                 "concepts": concepts,
                 "open_access": item.get("open_access", {}).get("is_oa", False)

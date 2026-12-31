@@ -1,6 +1,5 @@
-import json
 import requests
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict
 from decisiongraph.config import DEFAULT_USER_AGENT
 
 # SEC EDGAR requires a User-Agent in the format: Sample Company Name AdminContact@<sample company domain>.com
@@ -17,6 +16,8 @@ def get_sec_company_cik(ticker_or_name: str, user_agent: str = DEFAULT_USER_AGEN
         Dict containing CIK, standardized company name, and ticker.
     """
     ticker = ticker_or_name.upper().strip()
+    if not ticker:
+        return {"found": False, "error": "A ticker or company name is required."}
     url = "https://www.sec.gov/files/company_tickers.json"
     headers = {"User-Agent": user_agent}
 
@@ -25,17 +26,18 @@ def get_sec_company_cik(ticker_or_name: str, user_agent: str = DEFAULT_USER_AGEN
         response.raise_for_status()
         data = response.json()
         
-        for entry in data.values():
-            if entry.get("ticker") == ticker or ticker_or_name.lower() in entry.get("title", "").lower():
-                # SEC CIKs are 10 digits padded with leading zeros
-                cik_padded = str(entry["cik_str"]).zfill(10)
-                return {
-                    "found": True,
-                    "cik": cik_padded,
-                    "ticker": entry.get("ticker"),
-                    "title": entry.get("title")
-                }
-        return {"found": False, "error": f"No CIK found for '{ticker_or_name}'"}
+        exact = [entry for entry in data.values() if entry.get("ticker") == ticker]
+        if not exact:
+            exact = [entry for entry in data.values() if entry.get("title", "").upper() == ticker]
+        if not exact:
+            return {"found": False, "error": f"No exact ticker or title match for '{ticker_or_name}'"}
+        entry = exact[0]
+        return {
+            "found": True,
+            "cik": str(entry["cik_str"]).zfill(10),
+            "ticker": entry.get("ticker"),
+            "title": entry.get("title"),
+        }
     except Exception as e:
         return {"found": False, "error": str(e)}
 
@@ -63,6 +65,7 @@ def get_sec_company_facts(cik: str, user_agent: str = DEFAULT_USER_AGENT) -> Dic
         financial_summary = {
             "entity_name": data.get("entityName"),
             "cik": cik_padded,
+            "source_url": url,
             "metrics": {}
         }
         
@@ -74,8 +77,8 @@ def get_sec_company_facts(cik: str, user_agent: str = DEFAULT_USER_AGENT) -> Dic
                 usd_data = units.get("USD", [])
                 # Get the last 4 reported annual/quarterly periods
                 recent_data = [
-                    {"form": item.get("form"), "fy": item.get("fy"), "fp": item.get("fp"), "val": item.get("val"), "filed": item.get("filed")}
-                    for item in usd_data[-4:]
+                    {field: item.get(field) for field in ("form", "fy", "fp", "start", "end", "val", "filed", "accn")}
+                    for item in sorted(usd_data, key=lambda fact: (fact.get("end", ""), fact.get("filed", "")))[-4:]
                 ]
                 financial_summary["metrics"][metric] = recent_data
                 
@@ -89,9 +92,6 @@ def get_financial_summary(target_ticker: str):
 
     if cik_result.get("found"):
         company_cik = cik_result["cik"]
-        company_name = cik_result["title"]
-        print(f"Success! Found {company_name} (CIK: {company_cik})")
-            
         facts_result = get_sec_company_facts(company_cik)
             
         if facts_result["status"] == "success":
