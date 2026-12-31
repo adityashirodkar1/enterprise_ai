@@ -12,6 +12,7 @@ __pycache__/
 *.pyc
 build/
 dist/
+.langgraph_api/
 
 # pyenv
 .python-version

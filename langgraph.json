@@ -1,0 +1,7 @@
+{
+    "dependencies": ["."],
+    "graphs": {
+      "decision_graph": "decisiongraph.agents.decision_graph:build_graph"
+    },
+    "env": ".env"
+  }
