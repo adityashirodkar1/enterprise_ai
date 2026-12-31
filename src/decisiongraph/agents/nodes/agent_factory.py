@@ -1,84 +1,127 @@
-from __future__ import annotations
-
+import json
 import logging
-from typing import Callable, List, Sequence
+from typing import Any
 
-from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
-from langchain.agents import create_agent
+from pydantic import BaseModel, Field
 
+from decisiongraph.agents.decision_graph_state import DecisionGraphState
+from decisiongraph.agents.evidence import Evidence, workbook_research
 from decisiongraph.agents.llm_output_schema import LLMResponse
-from decisiongraph.agents.decision_graph_state import DecisionGraphState, SubQuestion
+from decisiongraph.local_model import LocalModelError, structured
 
 logger = logging.getLogger(__name__)
 
-# Hard ceiling on ReAct think/act/observe cycles per agent per invocation.
-# Prevents one agent looping indefinitely (e.g. retrying a flaky tool) from
-# stalling the whole fan-out. Each "step" is roughly one tool call, and
-# LangGraph's recursion_limit counts individual node transitions, hence *2.
-MAX_REACT_STEPS = 25
 
-def build_agent_node(agent_name: str, agent_key: str, output_key: str, system_prompt: str, tools: Sequence[BaseTool], llm: BaseChatModel) -> Callable[[DecisionGraphState], dict]:
-    react_agent = create_agent(model=llm, tools=list(tools), system_prompt=system_prompt, response_format=LLMResponse)
+class ToolCall(BaseModel):
+    name: str
+    arguments: dict[str, Any]
+
+
+class ResearchPlan(BaseModel):
+    calls: list[ToolCall] = Field(max_length=4)
+
+
+def research_sources(tool: str, result: dict) -> list[Evidence]:
+    entries = next(
+        (result[key] for key in ("articles", "top_projects", "top_papers", "acquisitions") if key in result),
+        [result],
+    )
+    sources = []
+    for item in entries[:4]:
+        url = item.get("url") or item.get("primary_landing_page") or item.get("source_url")
+        if not url and item.get("repo_name"):
+            url = f"https://github.com/{item['repo_name']}"
+        if not url and item.get("cik"):
+            url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{item['cik']}.json"
+        title = item.get("title") or item.get("entity_name") or item.get("repo_name") or tool
+        sources.append({
+            "source": f"{title} · {url}" if url else str(title),
+            "excerpt": json.dumps(item, ensure_ascii=False, default=str)[:1800],
+        })
+    return sources
+
+
+def build_agent_node(agent_name: str, agent_key: str, output_key: str,
+                     system_prompt: str, tools: list[BaseTool], model: str):
+    # Search tools accept public search terms. URL resolution and scraping are
+    # follow-up operations, so they are not part of the one-round search plan.
+    by_name = {tool.name: tool for tool in tools if tool.name not in {
+        "resolve_news_article_url", "scrape_web_pages",
+    }}
+    catalog = {name: tool.args_schema.model_json_schema() for name, tool in by_name.items()}
 
     def node(state: DecisionGraphState) -> dict:
-        query = state.get("query")
-        all_sub_questions: List[SubQuestion] = state.get("sub_questions")
-
-        assigned = [sq["text"] for sq in all_sub_questions if sq.get("agent", "").lower() == agent_key.lower()]
-
-        print(f"Assigned: {assigned}, all_sub_questions: {all_sub_questions}")
-
-        if assigned:
-            task = (
-                f"Business question under investigation: {query}\n\n"
-                f"The Supervisor assigned you the following sub-question(s) — "
-                "investigate only these:\n" + "\n".join(f"- {q}" for q in assigned)
-            )
-        else:
-            task = (
-                f"Business question under investigation: {query}\n\n"
-                "No sub-question was specifically assigned to your domain by "
-                "the Supervisor. Investigate the parts of this question "
-                "relevant to your domain; note in 'data_gaps' if nothing in "
-                "your domain applies."
-            )
-
-        logger.info("[%s] starting investigation", agent_name)
-        logger.info("[%s] %d sub-question(s) assigned: %s", agent_name, len(assigned), assigned)
-
-        print(f"Task: {task}")
-        try:
-            result = react_agent.invoke(
-                {"messages": [HumanMessage(content=task)]},
-                config={"recursion_limit": MAX_REACT_STEPS * 2},
-            )
-            print(f"Result: {result}")
-        except Exception as exc:  # noqa: BLE001 — degrade to a data_gap, never crash the graph
-            logger.exception("[%s] investigation failed", agent_name)
-            return {
-                output_key: LLMResponse(
-                    findings=(
-                        f"{agent_name} could not complete its investigation due to a tool "
-                        "or runtime error. No conclusions below should be treated as "
-                        "researched — this is a gap, not an absence of relevant data."
-                    ),
-                    referrences=[],
-                    data_gaps=f"Investigation error: {exc}",
-                    is_confidential=False  # Make sure this line exists!
+        assigned = [item["text"] for item in state["sub_questions"] if item["agent"] == agent_key]
+        task = "\n".join([state["query"], *assigned])
+        evidence: list[Evidence] = []
+        gaps = []
+        if agent_key == "financial":
+            logger.info("[%s] Looking up internal financial and market workbook records", agent_name)
+            try:
+                internal, _ = workbook_research(task, [])
+                evidence.extend(
+                    item for item in internal
+                    if " · financials · " in item["source"] or " · markets · " in item["source"]
                 )
-            }
+                logger.info("[%s] Found %d relevant internal workbook records", agent_name, len(evidence))
+            except (OSError, ValueError) as exc:
+                logger.warning("[%s] Workbook lookup failed — %s", agent_name, exc)
+                gaps.append(f"Internal workbook lookup failed: {exc}")
+        public_evidence: list[Evidence] = []
+        try:
+            plan = structured(
+                model, ResearchPlan,
+                f"You plan public Technology / SaaS searches for the {agent_name}. "
+                "Choose up to four useful calls from the supplied catalog. Use concise public search terms. "
+                "Keep company-internal details out of external queries. SEC tools require public ticker symbols.",
+                f"{task}\n\nTool catalog\n{json.dumps(catalog)}", max_tokens=400,
+            )
+            logger.info("[%s] Planned %d public research calls", agent_name, len(plan.calls))
+            seen = set()
+            for call in plan.calls:
+                signature = (call.name, json.dumps(call.arguments, sort_keys=True))
+                tool = by_name.get(call.name)
+                if tool is None or signature in seen:
+                    reason = "unavailable tool" if tool is None else "duplicate call"
+                    logger.info("[%s] Skipping %s (%s)", agent_name, call.name, reason)
+                    continue
+                seen.add(signature)
+                logger.info("[%s] Calling %s with %s", agent_name, call.name, signature[1])
+                try:
+                    result = tool.invoke(call.arguments)
+                except ValueError as exc:
+                    logger.warning("[%s] %s failed — %s", agent_name, call.name, exc)
+                    gaps.append(f"{call.name}: {exc}")
+                    continue
+                if not isinstance(result, dict) or result.get("error") or result.get("found") is False:
+                    logger.warning("[%s] %s returned no usable result — %s", agent_name, call.name, result)
+                    gaps.append(f"{call.name}: {result}")
+                    continue
+                sources = research_sources(call.name, result)
+                logger.info("[%s] %s returned %d source excerpts", agent_name, call.name, len(sources))
+                public_evidence.extend(sources)
+            evidence.extend(public_evidence)
+            if evidence:
+                notes = structured(
+                    model, LLMResponse, system_prompt,
+                    f"{task}\n\nThese captured tool results are the only permitted sources. "
+                    f"Use exact source names and identify missing information.\n{json.dumps(evidence, ensure_ascii=False)}",
+                    max_tokens=570,
+                )
+            else:
+                logger.info("[%s] Skipping findings generation because no usable evidence was retrieved", agent_name)
+                notes = LLMResponse(
+                    findings="", references=[], data_gaps="No usable evidence was retrieved.",
+                    is_confidential=False,
+                )
+        except LocalModelError as exc:
+            logger.warning("%s could not produce a structured result: %s", agent_name, exc)
+            notes = LLMResponse(findings="", references=[], data_gaps=str(exc), is_confidential=False)
 
-        response: LLMResponse = result["structured_response"]
-        logger.info(
-            "[%s] completed — findings length=%d, %d reference(s), data_gaps=%r",
-            agent_name,
-            len(response.findings),
-            len(response.referrences),
-            response.data_gaps,
-        )
-
-        return {output_key: response}
+        if gaps:
+            notes.data_gaps = "\n".join([notes.data_gaps, *gaps])[:1600]
+        logger.info("%s collected %d public source excerpts", agent_name, len(public_evidence))
+        return {output_key: notes.model_dump(), f"{agent_key}_evidence": public_evidence}
 
     return node
