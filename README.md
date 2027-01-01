@@ -2,6 +2,8 @@
 
 DecisionGraph AI is a local-first, multi-agent LLM application for Technology and SaaS business decisions. It combines retrieval-augmented generation (RAG) over NexusWorks documents, structured workbook records, and public research to produce a cited recommendation. An evidence verification step checks the draft before a human reviewer can approve it, reject it, or request a revision.
 
+**NexusWorks is a fictional company I created for this project.** All of its internal documents and workbook records are synthetic data created for the demo. The public research integrations query real external sources.
+
 ## Architecture
 
 ```mermaid
