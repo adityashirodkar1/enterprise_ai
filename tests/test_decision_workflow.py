@@ -15,6 +15,15 @@ from decisiongraph import local_model
 
 
 class DecisionWorkflowTest(unittest.TestCase):
+    def test_initial_question_can_use_a_single_specialist(self):
+        plan = SupervisorPlan(sub_questions=[{"agent": "financial", "text": "Compare the ARR scenarios."}])
+        with patch.object(supervisor_agent_node, "structured", return_value=plan):
+            state = supervisor_agent_node.supervisor_agent_node(
+                {"query": "What is the spread between the German Year 2 ARR scenarios?"},
+            )
+        scheduled = decision_graph.route_to_agents({"query": "ARR scenarios", **state})
+        self.assertEqual([task.node for task in scheduled], ["financial"])
+
     def test_logs_include_raw_model_output_on_both_attempts(self):
         worker = Mock()
         worker.poll.return_value = None
