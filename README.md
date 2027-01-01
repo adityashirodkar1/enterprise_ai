@@ -44,14 +44,50 @@ Mermaid sources are in [docs/diagrams](docs/diagrams). See the [system architect
 
 Local Jupyter notebooks in `notebooks/` cover data preprocessing, supervisor and specialist prototyping, internal RAG, and the public research integrations.
 
+## External research sources
+
+The specialists query these public sources during an investigation. The evidence view records the source URL when the provider returns one or the integration can derive it.
+
+| Source | How DecisionGraph uses it | Reference |
+| --- | --- | --- |
+| Google News | RSS search for market developments, competitor activity, and relevant articles. | [Google News](https://news.google.com/) · [RSS client](src/decisiongraph/integrations/news_market_events_client.py) |
+| Wikidata | SPARQL queries for company profiles and acquisition relationships. | [Wikidata Query Service](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service) |
+| SEC EDGAR | Public company ticker lookup and XBRL company facts for financial analysis. | [SEC EDGAR data APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) |
+| GitHub | Repository search for developer adoption signals such as stars and forks. | [GitHub repository search API](https://docs.github.com/en/rest/search/search#search-repositories) |
+| OpenAlex | Searches scholarly works by topic and publication date for R&D evidence. | [OpenAlex API reference](https://help.openalex.org/api/) |
+
+### Licenses and reuse
+
+- Qwen3-4B-Instruct-2507, Gemma 4 E2B IT, and all-MiniLM-L6-v2 are listed as Apache-2.0 by their publishers. The project downloads the weights locally. If you redistribute model files, follow the license's requirements for the license text and applicable notices. [Qwen](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE) · [Gemma](https://huggingface.co/google/gemma-4-E2B-it) · [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) · [Apache-2.0 redistribution terms](https://www.apache.org/licenses/LICENSE-2.0)
+- The workspace uses `lucide-react` for UI icons. Preserve the package's license notices when distributing a build that bundles those icons. [Lucide license](https://lucide.dev/license)
+- For public demos, use aggregate metrics, your own summaries, and links to original sources. Publish source excerpts, article images, or full papers only when the rights holder's license or permission covers that use. OpenAlex metadata and Wikidata structured data have their own reuse terms. [Google terms on third-party content](https://policies.google.com/terms) · [OpenAlex data terms](https://help.openalex.org/api/) · [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)
+- Keep source datasets, model weights, and generated reports with evidence excerpts local. Git ignores the corpus, vector index, evaluation JSONL, local model files, and the workspace's default report export.
+
 ## Run locally
 
 Use Python 3.12 or 3.13 with `uv`. The application expects the local DOCX corpus under `data/raw/documents/` and the workbook at `data/raw/NexusWorks_Structured_Dataset.xlsx`. These datasets and the processed index are excluded from Git.
 
-The default Transformers runtime is `C:/local-llm/.venv/Scripts/python.exe`, with checkpoints in `C:/local-llm/models/qwen` and `C:/local-llm/models/gemma`. Set `DECISIONGRAPH_LOCAL_RUNTIME` to change the runtime root and `DECISIONGRAPH_LOCAL_PYTHON` to use another Python executable. The generation worker loads weights offline. The embedding model needs a local Hugging Face cache or an initial download. Public research calls require network access.
+### Local LLM inference
+
+DecisionGraph runs downloaded Hugging Face checkpoints locally through a Python subprocess using Transformers and PyTorch. Qwen handles planning, specialist research, and internal RAG answers. Gemma handles synthesis, evidence verification, and optional RAG answer judging. The worker loads the tokenizer and model weights from disk with `local_files_only=True`, applies the model's chat template, and generates on CPU or CUDA. [Qwen3-4B-Instruct-2507 model card](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [Gemma 4 E2B IT model card](https://huggingface.co/google/gemma-4-E2B-it) · [Python inference worker](src/decisiongraph/local_model_worker.py)
+
+The default runtime uses `C:/local-llm/.venv/Scripts/python.exe` and reads checkpoints from `C:/local-llm/models/qwen` and `C:/local-llm/models/gemma`. Set `DECISIONGRAPH_LOCAL_RUNTIME` to change the runtime root and `DECISIONGRAPH_LOCAL_PYTHON` to point to another Python executable. Ingestion loads MiniLM separately and uses the local Hugging Face cache or downloads the embedding weights on first use. Public research calls require network access. [MiniLM embedding model card](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
+
+For a fresh setup, download the Qwen and Gemma checkpoints into the default runtime directories with the Hugging Face Hub Python client.
 
 ```powershell
 uv sync --locked
+@'
+from huggingface_hub import snapshot_download
+
+snapshot_download("Qwen/Qwen3-4B-Instruct-2507", local_dir="C:/local-llm/models/qwen")
+snapshot_download("google/gemma-4-E2B-it", local_dir="C:/local-llm/models/gemma")
+'@ | uv run --locked python -
+```
+
+### Run the CLI
+
+```powershell
 uv run --locked python -m decisiongraph.ingestion.rag_pipeline
 uv run --locked python main.py
 uv run --locked python main.py --resume <thread-id>

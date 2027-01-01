@@ -23,6 +23,14 @@ web/dist/
 data/raw/
 data/processed/
 *.jsonl
+decisiongraph-report*.md
+
+# Locally downloaded model weights
+models/
+*.safetensors
+*.gguf
+*.onnx
+pytorch_model*.bin
 
 # ignore jupyter files
 notebooks/
