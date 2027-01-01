@@ -1,0 +1,18 @@
+flowchart TB
+    accTitle: DecisionGraph RAG ingestion, retrieval, and evaluation
+
+    Docs["Internal DOCX paragraphs and tables"] --> Loader["LangChain documents with source metadata"]
+    Loader --> Chunker["Production recursive splitter<br/>1,500 characters and 200 overlap"]
+    Chunker --> Embed["all-MiniLM-L6-v2 embeddings"]
+    Embed --> Index[("Persistent Chroma vector index")]
+
+    Question["Internal Strategy question"] --> Retrieval["Top-k vector similarity + filename phrase matching"]
+    Index --> Retrieval
+    Retrieval --> Context["Deduplicated chunks with source labels"]
+    Context --> Answer["Qwen grounded answer and evidence gaps"]
+
+    Loader -.-> Comparison["Recursive, fixed-width and sentence-aware splitters"]
+    Comparison --> Temporary[("Isolated Chroma collections<br/>Same embedding model")]
+    Questions["Labeled questions and keywords"] --> Benchmark["Same retrieval function"]
+    Temporary --> Benchmark
+    Benchmark --> Scores["MRR, nDCG and keyword coverage at k"]
