@@ -21,8 +21,11 @@ def get_vectorstore() -> Chroma:
     )
 
 
-def fetch_context(question: str, k: int = RETRIEVAL_K) -> list[Document]:
-    vectorstore = get_vectorstore()
+def fetch_context(
+    question: str, k: int = RETRIEVAL_K, *, vectorstore: Chroma | None = None,
+) -> list[Document]:
+    if vectorstore is None:
+        vectorstore = get_vectorstore()
     semantic = vectorstore.similarity_search(question, k=k)
     words = re.findall(r"[a-z0-9]+", question.lower())
     common = {"should", "market", "enter", "nexusworks", "product", "the", "with", "what", "into"}

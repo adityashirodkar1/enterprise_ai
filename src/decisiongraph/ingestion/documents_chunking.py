@@ -1,12 +1,21 @@
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
-def chunk_documents(documents, chunk_size=1000, chunk_overlap=200):
-    """
-    Split LangChain Documents into smaller chunks.
-    """
+CHUNK_SEPARATORS = {
+    "recursive": None,
+    "fixed-width": [""],
+    "sentence-aware": [r"(?<=[.!?])\s+", "\n", " ", ""],
+}
 
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size,chunk_overlap=chunk_overlap)
+
+def chunk_documents(documents, chunk_size=1000, chunk_overlap=200, *, strategy="recursive"):
+    """Split documents and preserve source metadata for retrieval."""
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=CHUNK_SEPARATORS[strategy],
+        is_separator_regex=strategy == "sentence-aware",
+    )
 
     chunks = text_splitter.split_documents(documents)
 

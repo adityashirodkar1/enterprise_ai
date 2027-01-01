@@ -32,5 +32,7 @@ notebooks/
 !/docs/diagrams/
 /docs/diagrams/*
 !/docs/diagrams/*.mmd
+!/docs/diagrams/benchmark_*.png
 
-tests/
+tests/*
+!tests/test_rag_vector_db.py

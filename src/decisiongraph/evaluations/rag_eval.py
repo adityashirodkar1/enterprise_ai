@@ -1,5 +1,6 @@
 import sys
 import math
+from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 from decisiongraph.config import RAG_TEST_MODEL
 from decisiongraph.evaluations.rag_test import RagTestQuestion, load_tests
@@ -79,9 +80,12 @@ def evaluate_retrieval(test: RagTestQuestion, k: int = 10) -> RetrievalEval:
     Returns:
         RetrievalEval object with MRR, nDCG, and keyword coverage metrics
     """
-    # Retrieve documents using shared answer module
-    retrieved_docs = fetch_context(test.question, k=k)
+    return score_retrieval(test, fetch_context(test.question, k=k), k=k)
 
+
+def score_retrieval(test: RagTestQuestion, retrieved_docs: list[Document], *, k: int) -> RetrievalEval:
+    """Score ranked chunks against the same keyword labels used by the dashboard."""
+    retrieved_docs = retrieved_docs[:k]
     # Calculate MRR (average across all keywords)
     mrr_scores = [calculate_mrr(keyword, retrieved_docs) for keyword in test.keywords]
     avg_mrr = sum(mrr_scores) / len(mrr_scores) if mrr_scores else 0.0
