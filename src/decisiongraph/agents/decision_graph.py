@@ -3,6 +3,7 @@ from functools import wraps
 from time import monotonic
 
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.config import get_stream_writer
 from langgraph.errors import GraphInterrupt
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
@@ -46,15 +47,22 @@ def log_stage(name, node):
     def run(state):
         token = model_stage.set(stage)
         start = monotonic()
+        writer = get_stream_writer()
+        revision = state.get("revision_count", 0)
+        writer({"type": "stage", "stage": name, "state": "running", "revision": revision})
         logger.info("[%s] Started (revision %d)", stage, state.get("revision_count", 0))
         try:
             result = node(state)
+            writer({"type": "stage", "stage": name, "state": "completed",
+                    "revision": result.get("revision_count", revision), "seconds": round(monotonic() - start, 1)})
             logger.info("[%s] Completed (%.1fs)", stage, monotonic() - start)
             return result
         except GraphInterrupt:
+            writer({"type": "stage", "stage": name, "state": "waiting", "revision": revision})
             logger.info("[%s] Paused for a reviewer response", stage)
             raise
-        except Exception:
+        except Exception as exc:
+            writer({"type": "stage", "stage": name, "state": "failed", "revision": revision, "message": str(exc)})
             logger.exception("[%s] Failed (%.1fs)", stage, monotonic() - start)
             raise
         finally:

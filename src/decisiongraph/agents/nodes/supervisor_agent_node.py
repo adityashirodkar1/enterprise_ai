@@ -21,7 +21,12 @@ def supervisor_agent_node(state: DecisionGraphState):
     revision = state.get("human_decision") == "needs_revision"
     count = state.get("revision_count", 0) + int(revision)
     query = state["query"]
-    phase = f"Revision {count} of {MAX_REVISIONS}. Target this feedback: {feedback}" if revision else "Initial investigation. Include one task for each of the four specialists."
+    phase = (
+        f"Revision {count} of {MAX_REVISIONS}. Target this feedback: {feedback}"
+        if revision else
+        "Initial investigation. Use only the specialists necessary to answer the question. "
+        "Use all four for a broad launch or market-entry recommendation."
+    )
     try:
         plan = structured(
             SUPERVISOR_AGENT_MODEL, SupervisorPlan, SUPERVISOR_SYSTEM_PROMPT,
@@ -36,12 +41,12 @@ def supervisor_agent_node(state: DecisionGraphState):
     except LocalModelError as exc:
         logger.warning("Supervisor planning failed; using domain tasks: %s", exc)
         assignments = {}
-    if not revision or not assignments:
+    if not assignments:
         for agent, domain in DOMAINS.items():
             task = f"For the question '{query}', investigate {domain}."
             if revision:
                 task += f" Address this review feedback where relevant: {feedback}"
-            assignments.setdefault(agent, task)
+            assignments[agent] = task
     return {
         "sub_questions": [{"agent": agent, "text": task} for agent, task in assignments.items()],
         "revision_count": count,
