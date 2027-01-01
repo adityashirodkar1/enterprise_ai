@@ -32,3 +32,5 @@ notebooks/
 !/docs/diagrams/
 /docs/diagrams/*
 !/docs/diagrams/*.mmd
+
+tests/
