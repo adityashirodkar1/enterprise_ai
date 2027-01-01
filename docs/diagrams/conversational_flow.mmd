@@ -1,0 +1,51 @@
+sequenceDiagram
+    accTitle: Browser investigation and human review
+
+    actor User as Researcher or reviewer
+    participant UI as React workspace
+    participant API as FastAPI
+    participant LG as LangGraph
+
+    User->>UI: Submit a technology or SaaS question
+    UI->>API: POST /api/runs
+    API-->>UI: 202 Accepted with run ID
+    API->>LG: Start graph in background with an in-memory checkpoint
+    LG->>LG: Supervisor plans and routes to the relevant specialists
+    loop While the run is active
+        UI->>API: GET /api/runs/{id}?after=event_id
+        LG-->>API: Stage events, model responses, and state updates
+        API-->>UI: New activity and current investigation state
+        UI-->>User: Show progress, tasks, tool calls, and findings
+    end
+
+    alt Question outside the research scope
+        LG-->>API: End with a scope message
+        API-->>UI: Return scope message on next poll
+    else In-scope investigation
+        LG->>LG: Synthesize the draft and verify cited claims
+        LG-->>API: Pause with the report and available review choices
+        UI->>API: Poll for the current report
+        API-->>UI: Return draft, evidence, and review choices
+        UI-->>User: Show the cited draft and evidence
+
+        loop If the reviewer requests changes within the two-revision limit
+            User->>UI: Request revision and enter feedback
+            UI->>API: POST /api/runs/{id}/review
+            API->>LG: Command resume with needs_revision and feedback
+            LG->>LG: Supervisor reroutes relevant research, then re-drafts and verifies
+            LG-->>API: Pause for review again
+            UI->>API: Poll for the revised draft
+            API-->>UI: Return revised report and remaining review choices
+        end
+
+        opt Reviewer approves or rejects
+            User->>UI: Approve or reject the report
+            UI->>API: POST /api/runs/{id}/review
+            API->>LG: Command resume with the review decision
+            LG-->>API: Finalize and record the decision
+            UI->>API: Poll for the final report
+            API-->>UI: Return final report for viewing or Markdown download
+        end
+    end
+
+    Note over UI,API: The workspace retains only the current run in memory. New investigation or server restart clears it.

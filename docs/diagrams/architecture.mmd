@@ -1,0 +1,17 @@
+flowchart TB
+    accTitle: DecisionGraph system architecture
+
+    Browser["React workspace"] <-->|"Submit, poll activity, review"| API["FastAPI workspace API"]
+    CLI["Python CLI"] <-->|"Run and resume"| Graph["DecisionGraph workflow<br/>Supervisor, specialists, synthesis,<br/>verification, and human review"]
+    API <-->|"Run, stream events, resume"| Graph
+
+    API --- Memory[("Current web run in memory")]
+    CLI --- SQLite[("CLI SQLite checkpoints")]
+
+    Graph -.->|"Local inference"| Models["Transformers worker<br/>Qwen for planning and specialist analysis<br/>Gemma for synthesis and verification"]
+    Graph -.->|"Specialist research"| Public["Public sources<br/>Google News, Wikidata, SEC EDGAR,<br/>GitHub, OpenAlex"]
+    Graph -.->|"Record lookup and relationships"| Workbook[("NexusWorks XLSX")]
+    Graph -.->|"Internal document retrieval"| Index[("Processed Chroma vector index")]
+
+    Docs["Internal DOCX documents"] --> Ingestion["Manual ingestion<br/>Chunk and embed changes"]
+    Ingestion --> Index

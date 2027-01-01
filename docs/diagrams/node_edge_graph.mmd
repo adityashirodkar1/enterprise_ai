@@ -1,0 +1,37 @@
+flowchart TD
+    accTitle: DecisionGraph workflow and review transitions
+
+    Start(("Start")) --> Supervisor["Supervisor<br/>Create a plan or target reviewer feedback"]
+    Supervisor -->|"Out of scope"| End(("End"))
+    Supervisor -->|"In scope"| Route{"Dispatch assigned specialists<br/>One to four branches"}
+
+    subgraph Specialists["Specialist research"]
+        direction LR
+        Market["Market"]
+        Financial["Financial"]
+        Research["R&D"]
+        Strategy["Internal Strategy"]
+    end
+
+    Route -->|"If assigned"| Market
+    Route -->|"If assigned"| Financial
+    Route -->|"If assigned"| Research
+    Route -->|"If assigned"| Strategy
+
+    Market --> Synthesis["Synthesizer<br/>Combine findings and workbook evidence"]
+    Financial --> Synthesis
+    Research --> Synthesis
+    Strategy --> Synthesis
+
+    Synthesis --> Verify["Evidence Verification<br/>Check citations, support, gaps, and conflicts"]
+    Verify -->|"Cited report, including gaps or deferral"| Review{"Human Review<br/>Pause with interrupt()"}
+    Review -->|"Request revision with feedback<br/>Up to two revisions"| Supervisor
+    Review -->|"Approve or reject"| Finalize["Finalization<br/>Record the reviewer decision"]
+    Finalize --> End
+
+    classDef agent fill:#eaf0ff,stroke:#4168be,color:#192f57
+    classDef worker fill:#ebf7f4,stroke:#257a67,color:#163b35
+    classDef gate fill:#fff3dd,stroke:#ad6d22,color:#5e3d16
+    class Supervisor,Synthesis,Verify agent
+    class Market,Financial,Research,Strategy worker
+    class Review gate

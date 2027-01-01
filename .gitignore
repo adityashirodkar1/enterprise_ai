@@ -27,5 +27,8 @@ data/processed/
 # ignore jupyter files
 notebooks/
 
-# ignore docs
-docs/
+# Keep other local docs ignored and allow the architecture diagrams in Git.
+/docs/*
+!/docs/diagrams/
+/docs/diagrams/*
+!/docs/diagrams/*.mmd
